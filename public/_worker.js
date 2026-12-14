@@ -56,8 +56,12 @@ async function sessionRunning(env) {
   });
   if (!r.ok) return false;
   const d = await r.json();
+  // A run older than 6 h cannot be a live session (the job times out at 350 min). GitHub sometimes leaves a
+  // ghost run "queued" forever (2026-12-07 run 47900782078 could not be cancelled or deleted) - ignore those,
+  // or the editor would never start again.
+  const fresh = (x) => Date.now() - Date.parse(x.created_at || 0) < 6 * 3600 * 1000;
   return (d.workflow_runs || []).some(
-    (x) => x.status === "queued" || x.status === "in_progress"
+    (x) => (x.status === "queued" || x.status === "in_progress") && fresh(x)
   );
 }
 
